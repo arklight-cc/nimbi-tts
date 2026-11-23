@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseSection } from '@arklight/nimbi-kernel';
-import { JitterTts, parseWav, pcmMs, registerTtsAdapter, to48kStereo, ttsConfigSchema, TtsRegistry, type TtsProvider, type TtsRequest } from '../src/index.ts';
+import { JitterTts, PacedTts, pacedSpeed, parseWav, pcmMs, registerTtsAdapter, to48kStereo, ttsConfigSchema, TtsRegistry, type TtsProvider, type TtsRequest } from '../src/index.ts';
 
 /** A WAV at the given rate and channel count whose values just count up. */
 function makeWav(rate: number, channels: number, frames: number, extraChunk = false): Buffer {
@@ -239,6 +239,22 @@ describe('delivery jitter', () => {
     const sent = e.requests.filter((r) => r.url.startsWith('/synthesis')).map((r) => r.body.speedScale);
     expect(sent).toHaveLength(5); // synthesized every time (no reuse)
     expect(new Set(sent).size).toBeGreaterThan(3);
+  });
+});
+
+describe('speaking pace', () => {
+  it('multiplies the move speed, and short sentences go faster, long ones slower', () => {
+    const pace = { scale: 1.15, byLength: true };
+    expect(pacedSpeed('うん。', 1, pace)).toBeCloseTo(1.25); // 2 chars: +0.1
+    expect(pacedSpeed('ちょっと聞いてよ、ねえ。', 1, pace)).toBeCloseTo(1.2); // 10 chars: +0.05
+    expect(pacedSpeed('それでね、そのカメが、ここを通りたければなぞなぞに答えろって言うわけなんだよね。', 1.1, pace)).toBeCloseTo(1.1 * 1.15 - 0.05);
+    expect(pacedSpeed('うん。', 0.9, { scale: 1, byLength: false })).toBe(0.9);
+  });
+
+  it('is applied before the jitter, keeping the other style items', async () => {
+    const f = fakeEngine();
+    await new PacedTts(f.inner, { scale: 2, byLength: false }).synth({ text: 'a', style: { speed: 0.9, pitch: 0.02 } });
+    expect(f.calls[0]!.style).toEqual({ speed: 1.8, pitch: 0.02 });
   });
 });
 

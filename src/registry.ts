@@ -1,5 +1,6 @@
 import type { TtsConfig, TtsProviderConfig } from './config.ts';
 import { JitterTts } from './jitter.ts';
+import { PacedTts } from './pace.ts';
 import { TtsError, type TtsProvider } from './types.ts';
 import { VoicevoxProvider } from './voicevox.ts';
 
@@ -40,11 +41,11 @@ export class TtsRegistry {
   }
 
   /**
-   * The voice used in conversation: the configured engine with delivery jitter on top.
+   * The voice used in conversation: the configured engine with the speaking pace and delivery jitter on top.
    * For measuring, call the bare engine with active().
    */
   voice(): TtsProvider {
-    return new JitterTts(this.active(), this.cfg.jitter);
+    return new PacedTts(new JitterTts(this.active(), this.cfg.jitter), { scale: this.cfg.speed, byLength: this.cfg.speedByLength });
   }
 
   /** The configured engine, bare. */
