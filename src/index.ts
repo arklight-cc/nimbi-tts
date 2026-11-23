@@ -4,3 +4,4 @@ export * from './audio.ts';
 export * from './registry.ts';
 export * from './jitter.ts';
 export { VoicevoxProvider } from './voicevox.ts';
+export * from './module.ts';
