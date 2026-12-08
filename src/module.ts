@@ -19,7 +19,6 @@ export class TtsModule implements NimbiModule {
   readonly id = 'tts';
   readonly configSection = 'tts';
   readonly provides = ['tts'];
-  readonly needs = [];
 
   async start(ctx: ModuleContext): Promise<void> {
     const cfg = parseSection(ttsConfigSchema, ctx.config, 'tts');
