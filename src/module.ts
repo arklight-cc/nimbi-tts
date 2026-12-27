@@ -19,15 +19,20 @@ export class TtsModule implements NimbiModule {
   readonly id = 'tts';
   readonly configSection = 'tts';
   readonly provides = ['tts'];
+  /** Whose voice it is, when the persona says so. */
+  readonly wants = ['characterVoice'];
+  private registry: TtsRegistry | null = null;
 
   async start(ctx: ModuleContext): Promise<void> {
     const cfg = parseSection(ttsConfigSchema, ctx.config, 'tts');
     // changed in place by the jitter command (the voice reads it at every synthesis)
     const jitter: TtsJitterConfig = { ...cfg.jitter };
     let jitterName = 'the config';
+    const character = ctx.services.has('characterVoice') ? ctx.services.get('characterVoice') : undefined;
+    this.registry = new TtsRegistry(cfg, character, (m) => ctx.log.warn(m));
     let inner;
     try {
-      inner = new TtsRegistry(cfg).voice(jitter);
+      inner = this.registry.voice(jitter);
     } catch (e) {
       ctx.log.warn(`speech synthesis is off: ${e instanceof Error ? e.message : String(e)}`);
       return;
@@ -93,5 +98,8 @@ export class TtsModule implements NimbiModule {
     });
   }
 
-  async stop(): Promise<void> {}
+  async stop(): Promise<void> {
+    this.registry?.close();
+    this.registry = null;
+  }
 }

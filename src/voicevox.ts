@@ -1,3 +1,4 @@
+import { parseSection, z, type CharacterVoiceService } from '@arklight/nimbi-kernel';
 import { parseWav, pcmMs, silence48kStereo, to48kStereo } from './audio.ts';
 import type { TtsProviderConfig } from './config.ts';
 import { DEFAULT_STYLE, TtsError, type TtsClip, type TtsProvider, type TtsRequest, type TtsVoice } from './types.ts';
@@ -8,6 +9,10 @@ const PRESETS = {
   custom: { baseUrl: '', label: 'VOICEVOX-compatible engine' },
 } as const;
 
+const id = z.union([z.string(), z.number()]).transform(String);
+/** The persona's voice.aivisspeech (or voice.voicevox): the voice (style) id, and those for some moves. */
+export const voicevoxVoiceSchema = z.object({ voice: id.default(''), voices: z.record(id).default({}) }).strict();
+
 /**
  * Talks the VOICEVOX-compatible HTTP API. AivisSpeech and VOICEVOX both run through this one class.
  * Flow: /audio_query builds the reading -> performance values are rewritten -> /synthesis makes audio.
@@ -16,15 +21,20 @@ export class VoicevoxProvider implements TtsProvider {
   private readonly baseUrl: string;
   private readonly label: string;
   private voice: string;
+  private readonly voices: Record<string, string>;
 
   constructor(
     readonly name: string,
     private readonly cfg: TtsProviderConfig,
+    character?: CharacterVoiceService,
   ) {
     const preset = PRESETS[cfg.preset];
     this.baseUrl = (cfg.baseUrl || preset.baseUrl).replace(/\/+$/, '');
     this.label = preset.label;
-    this.voice = cfg.voice;
+    const own = parseSection(voicevoxVoiceSchema, character?.engines[cfg.preset], `the persona's voice.${cfg.preset}`);
+    // a voice set on this PC replaces the persona's, with those for the moves (they belong together)
+    this.voice = cfg.voice || own.voice;
+    this.voices = cfg.voice ? cfg.voices : { ...own.voices, ...cfg.voices };
   }
 
   async listVoices(signal?: AbortSignal): Promise<TtsVoice[]> {
@@ -41,7 +51,7 @@ export class VoicevoxProvider implements TtsProvider {
 
   async synth(req: TtsRequest): Promise<TtsClip> {
     const style = { ...DEFAULT_STYLE, ...req.style };
-    const voice = req.voice || (req.move && this.cfg.voices[req.move]) || (await this.resolveVoice(req.signal));
+    const voice = req.voice || (req.move && this.voices[req.move]) || (await this.resolveVoice(req.signal));
     const q = new URLSearchParams({ text: req.text, speaker: voice });
 
     const queryRes = await this.http('POST', `/audio_query?${q}`, undefined, req.signal);

@@ -6,12 +6,14 @@ export const ttsProviderSchema = z.object({
   /** aivisspeech and voicevox fill in their default URL. */
   preset: z.enum(['aivisspeech', 'voicevox', 'custom']).default('custom'),
   baseUrl: z.string().default(''),
-  /** Voice (style) id. Empty: the first in the engine's list. */
+  /** Voice (style) id on this PC, before the persona's. Empty: the persona's, else the first in the engine's list. */
   voice: z.union([z.string(), z.number()]).transform(String).default(''),
-  /** Voice (style) id per performance move (tease, deflate, ...). Moves not listed use voice. */
+  /** Voice (style) id per performance move (tease, deflate, ...), before the persona's. Moves not listed use voice. */
   voices: z.record(z.union([z.string(), z.number()]).transform(String)).default({}),
   /** Whether pitch is passed to the engine. AivisSpeech gets about 1 s slower with pitch changes; false favours speed. */
   usePitch: z.boolean().default(true),
+  /** Speaking speed multiplier for this engine, instead of tts.speed (engines differ in what is normal). */
+  speed: z.number().min(0.5).max(2).optional(),
   timeoutMs: z.number().int().positive().default(20_000),
   /** Engine-specific settings. */
   options: z.record(z.unknown()).default({}),
@@ -31,6 +33,8 @@ export type TtsJitterConfig = z.infer<typeof ttsJitterSchema>;
 /** The [tts] section. */
 export const ttsConfigSchema = activeOf('tts', ttsProviderSchema).and(
   z.object({
+    /** The engine that speaks when the active one cannot (not installed, not running). Empty: none. */
+    fallback: z.string().default(''),
     jitter: ttsJitterSchema.default({}),
     /** Speaking speed multiplier (2026-11-20: closer to a person's pace). Multiplies each move's speed */
     speed: z.number().min(0.5).max(2).default(1.15),

@@ -7,6 +7,9 @@ export * from './audio.ts';
 export * from './registry.ts';
 export * from './jitter.ts';
 export * from './pace.ts';
+export * from './fallback.ts';
+export * from './hum.ts';
+export * from './irodori.ts';
 export { VoicevoxProvider } from './voicevox.ts';
 export * from './module.ts';
 

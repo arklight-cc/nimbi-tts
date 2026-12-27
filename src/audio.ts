@@ -62,4 +62,33 @@ export function to48kStereo(wav: Wav, volume = 1): Buffer {
   return out;
 }
 
+/** 48 kHz mono (-1 to 1) to 48 kHz stereo 16-bit. */
+export function monoTo48kStereo(samples: Float64Array, volume = 1): Buffer {
+  const out = Buffer.alloc(samples.length * OUT_CHANNELS * 2);
+  for (let i = 0; i < samples.length; i++) {
+    const v = Math.max(-32768, Math.min(32767, Math.round(samples[i]! * volume * 32767)));
+    out.writeInt16LE(v, i * 4);
+    out.writeInt16LE(v, i * 4 + 2);
+  }
+  return out;
+}
+
+/** Cuts the quiet at both ends of 48 kHz mono speech down to keepMs (the pauses between sentences are the caller's). */
+export function trimQuiet(samples: Float64Array, keepMs = 50, level = 0.003): Float64Array {
+  const step = OUT_RATE / 200; // 5 ms
+  const steps = Math.floor(samples.length / step);
+  const heard = (s: number) => {
+    let e = 0;
+    for (let i = s * step; i < (s + 1) * step; i++) e += samples[i]! ** 2;
+    return e / step > level ** 2;
+  };
+  let from = 0;
+  while (from < steps && !heard(from)) from++;
+  if (from === steps) return samples;
+  let to = steps;
+  while (!heard(to - 1)) to--;
+  const keep = (OUT_RATE * keepMs) / 1000;
+  return samples.subarray(Math.max(0, from * step - keep), Math.min(samples.length, to * step + keep));
+}
+
 export const silence48kStereo = (ms: number) => Buffer.alloc(Math.round((OUT_RATE * ms) / 1000) * OUT_CHANNELS * 2);

@@ -275,3 +275,22 @@ describe('adding engines', () => {
     expect(() => registry({}).active()).toThrow(/tts\.active is not set/);
   });
 });
+
+describe("the persona's voice for a VOICEVOX-compatible engine", () => {
+  const character = { engines: { aivisspeech: { voice: 11, voices: { deflate: 12 } } }, recordingsDir: null };
+  const speakers = async (cfg: Record<string, unknown>) => {
+    const e = await engine(makeWav(24000, 1, 240));
+    const t = new TtsRegistry(parse({ active: 'a', providers: { a: { preset: 'aivisspeech', baseUrl: e.baseUrl, ...cfg } } }), character).active();
+    await t.synth({ text: 'a' });
+    await t.synth({ text: 'a', move: 'deflate' });
+    return e.requests.filter((r) => r.url.startsWith('/synthesis')).map((r) => new URL(r.url, 'http://x').searchParams.get('speaker'));
+  };
+
+  it('is used, with the ones for the moves', async () => {
+    expect(await speakers({})).toEqual(['11', '12']);
+  });
+
+  it('gives way to a voice set on this PC, with its moves', async () => {
+    expect(await speakers({ voice: 5 })).toEqual(['5', '5']);
+  });
+});

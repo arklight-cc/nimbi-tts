@@ -1,10 +1,13 @@
+import type { CharacterVoiceService } from '@arklight/nimbi-kernel';
 import type { TtsConfig, TtsJitterConfig, TtsProviderConfig } from './config.ts';
+import { FallbackTts } from './fallback.ts';
+import { IrodoriProvider } from './irodori.ts';
 import { JitterTts } from './jitter.ts';
 import { PacedTts } from './pace.ts';
 import { TtsError, type TtsProvider } from './types.ts';
 import { VoicevoxProvider } from './voicevox.ts';
 
-export type TtsAdapterFactory = (name: string, cfg: TtsProviderConfig) => TtsProvider;
+export type TtsAdapterFactory = (name: string, cfg: TtsProviderConfig, character?: CharacterVoiceService) => TtsProvider;
 
 const adapters = new Map<string, TtsAdapterFactory>();
 
@@ -16,11 +19,17 @@ export function registerTtsAdapter(adapter: string, factory: TtsAdapterFactory):
   adapters.set(adapter, factory);
 }
 
-registerTtsAdapter('voicevox', (name, cfg) => new VoicevoxProvider(name, cfg));
+registerTtsAdapter('voicevox', (name, cfg, character) => new VoicevoxProvider(name, cfg, character));
+registerTtsAdapter('irodori', (name, cfg, character) => new IrodoriProvider(name, cfg, character));
 
 export class TtsRegistry {
   private readonly cache = new Map<string, TtsProvider>();
-  constructor(private readonly cfg: TtsConfig) {}
+  constructor(
+    private readonly cfg: TtsConfig,
+    /** How the character sounds, from her persona. */
+    private readonly character?: CharacterVoiceService,
+    private readonly warn: (msg: string) => void = () => {},
+  ) {}
 
   names(): string[] {
     return Object.keys(this.cfg.providers);
@@ -35,7 +44,7 @@ export class TtsRegistry {
     if (!factory) {
       throw new TtsError('config', `adapter "${pc.adapter}" is not supported (supported: ${[...adapters.keys()].join(', ')})`, name);
     }
-    const made = factory(name, pc);
+    const made = factory(name, pc, this.character);
     this.cache.set(name, made);
     return made;
   }
@@ -45,7 +54,25 @@ export class TtsRegistry {
    * jitter: the amount (read at every synthesis, so it may be changed in place). For measuring, call the bare engine with active().
    */
   voice(jitter: TtsJitterConfig = this.cfg.jitter): TtsProvider {
-    return new PacedTts(new JitterTts(this.active(), jitter), { scale: this.cfg.speed, byLength: this.cfg.speedByLength });
+    const { active, fallback } = this.cfg;
+    const spoken = (engine: TtsProvider, name: string) =>
+      new PacedTts(new JitterTts(engine, jitter), { scale: this.cfg.providers[name]?.speed ?? this.cfg.speed, byLength: this.cfg.speedByLength });
+    if (!active || !fallback || fallback === active) return spoken(this.active(), active);
+    const second = spoken(this.provider(fallback), fallback);
+    let first;
+    try {
+      first = spoken(this.active(), active);
+    } catch (e) {
+      this.warn(`${active} cannot be used (${e instanceof Error ? e.message : String(e)}); ${fallback} speaks instead`);
+      return second;
+    }
+    return new FallbackTts(first, second, this.warn);
+  }
+
+  /** Ends what the engines run. */
+  close(): void {
+    for (const p of this.cache.values()) p.close?.();
+    this.cache.clear();
   }
 
   /** The configured engine, bare. */
