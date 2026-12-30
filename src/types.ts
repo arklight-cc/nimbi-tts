@@ -4,6 +4,8 @@ export type { TtsClip, TtsErrorKind, TtsRequest, TtsStyle, TtsVoice } from '@ark
 
 /** A speech engine. The shape is the kernel's `tts` service, so anything here can be provided as it. */
 export type TtsProvider = TtsService & {
+  /** Loads what it needs ahead of the first sentence. */
+  prepare?(): Promise<void>;
   /** Ends what the engine runs (its own program), when the module stops. */
   close?(): void;
 };

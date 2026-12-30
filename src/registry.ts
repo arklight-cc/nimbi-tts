@@ -1,11 +1,9 @@
 import type { CharacterVoiceService } from '@arklight/nimbi-kernel';
 import type { TtsConfig, TtsJitterConfig, TtsProviderConfig } from './config.ts';
 import { FallbackTts } from './fallback.ts';
-import { IrodoriProvider } from './irodori.ts';
 import { JitterTts } from './jitter.ts';
 import { PacedTts } from './pace.ts';
 import { TtsError, type TtsProvider } from './types.ts';
-import { VoicevoxProvider } from './voicevox.ts';
 
 export type TtsAdapterFactory = (name: string, cfg: TtsProviderConfig, character?: CharacterVoiceService) => TtsProvider;
 
@@ -13,14 +11,12 @@ const adapters = new Map<string, TtsAdapterFactory>();
 
 /**
  * Adds a kind of speech engine.
- * Supporting a new engine means writing one class that implements TtsProvider and registering it here.
+ * Each engine is a package of its own (nimbi-tts-irodori, ...): one class that implements TtsProvider, registered
+ * when the package is loaded.
  */
 export function registerTtsAdapter(adapter: string, factory: TtsAdapterFactory): void {
   adapters.set(adapter, factory);
 }
-
-registerTtsAdapter('voicevox', (name, cfg, character) => new VoicevoxProvider(name, cfg, character));
-registerTtsAdapter('irodori', (name, cfg, character) => new IrodoriProvider(name, cfg, character));
 
 export class TtsRegistry {
   private readonly cache = new Map<string, TtsProvider>();
@@ -42,7 +38,7 @@ export class TtsRegistry {
     if (!pc) throw new TtsError('config', `tts.providers.${name} does not exist`, name);
     const factory = adapters.get(pc.adapter);
     if (!factory) {
-      throw new TtsError('config', `adapter "${pc.adapter}" is not supported (supported: ${[...adapters.keys()].join(', ')})`, name);
+      throw new TtsError('config', `adapter "${pc.adapter}" is not supported (supported: ${[...adapters.keys()].join(', ') || 'none'}); is its package (nimbi-tts-${pc.adapter}) in [kernel] packages?`, name);
     }
     const made = factory(name, pc, this.character);
     this.cache.set(name, made);

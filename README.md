@@ -1,6 +1,14 @@
 # nimbi-tts
 
-Speech synthesis: VOICEVOX-compatible engines (AivisSpeech, VOICEVOX) and Irodori-TTS (through speech.cpp), with jitter.
+Speech synthesis: the part every engine shares (which one speaks, pace, jitter, another engine stepping in, downloading
+voices). Each engine is a repository of its own that adds itself when it is listed in `[kernel] packages`:
+
+| Package | Engine |
+|---|---|
+| `nimbi-tts-voicevox` | AivisSpeech, VOICEVOX |
+| `nimbi-tts-irodori` | Irodori-TTS (through speech.cpp) |
+| `nimbi-tts-stylebert` | Style-Bert-VITS2 (in Python) |
+| `nimbi-tts-chibi` | chibi-tts (on the CPU) |
 
 Whose voice it is comes from the persona (`voice` in its `persona.json`); where the engine is comes from the config:
 
@@ -9,25 +17,12 @@ Whose voice it is comes from the persona (`voice` in its `persona.json`); where 
 active = "irodori"
 fallback = "aivis"          # speaks when the active one cannot
 
-[tts.providers.irodori]
+[tts.providers.irodori]     # what goes here is in the engine's README
 adapter = "irodori"
-[tts.providers.irodori.options]
-program = "C:/path/to/speech.exe"
-model = "C:/path/to/Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf"
-
-[tts.providers.aivis]
-preset = "aivisspeech"
 ```
 
-```json
-"voice": {
-  "aivisspeech": { "voice": "888753760", "voices": { "deflate": "888753765" } },
-  "irodori": { "voice": "calm", "instructions": "...", "tag": "light, conversational", "moves": { "tease": { "tag": "playful" } } }
-}
-```
-
-Irodori speaks after a recording: `calm` is `voices/calm.wav` in the persona. Use only a voice you made or whose
-owner agreed. A `voice` in the config goes before the persona's, on that PC.
+`speaker` lists the voices the engines can download, `speaker get <id>` downloads one, `speaker use <id>` speaks with it
+from then on (`speaker use default`: the config's again). They are kept in the shared models folder.
 
 A module of nimbi. It depends only on the kernel (`@arklight/nimbi-kernel`), which is expected next to this folder (`../nimbi-kernel`) during development.
 

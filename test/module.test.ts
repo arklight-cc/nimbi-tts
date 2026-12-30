@@ -10,9 +10,18 @@ const warned = (k: Kernel, text: string) => k.logs.recent().some((r) => r.level 
 
 describe('the tts module', () => {
   it('provides the configured engine as `tts` (nothing is contacted until it speaks)', async () => {
-    const k = kernel({ tts: { active: 'aivis', providers: { aivis: { preset: 'aivisspeech' } } } }).add(new TtsModule());
+    registerTtsAdapter('quiet', (name) => ({ name, listVoices: () => Promise.reject(new Error('asked')), synth: () => Promise.reject(new Error('asked')) }));
+    const k = kernel({ tts: { active: 'q', providers: { q: { adapter: 'quiet' } } } }).add(new TtsModule());
     await k.start();
-    expect(k.services.get('tts').name).toBe('aivis');
+    expect(k.services.get('tts').name).toBe('q');
+    await k.stop();
+  });
+
+  it("an engine whose package is not listed: provides nothing and names the package", async () => {
+    const k = kernel({ tts: { active: 'i', providers: { i: { adapter: 'elsewhere' } } } }).add(new TtsModule());
+    await k.start();
+    expect(k.services.has('tts')).toBe(false);
+    expect(warned(k, 'nimbi-tts-elsewhere')).toBe(true);
     await k.stop();
   });
 

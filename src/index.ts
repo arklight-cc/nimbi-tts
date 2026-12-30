@@ -8,9 +8,10 @@ export * from './registry.ts';
 export * from './jitter.ts';
 export * from './pace.ts';
 export * from './fallback.ts';
-export * from './hum.ts';
-export * from './irodori.ts';
-export { VoicevoxProvider } from './voicevox.ts';
+export * from './speakers.ts';
+export * from './mix4.ts';
+export * from './speechProcess.ts';
+export * from './voicePack.ts';
 export * from './module.ts';
 
 /** The modules this package offers to `nimbi run` (the kernel's [kernel] packages). */
